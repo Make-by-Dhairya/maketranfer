@@ -469,7 +469,20 @@ export default function App() {
             <span className="font-semibold text-stone-700">MakeTransfer</span>
             <span className="text-stone-400">· Simple, private file sharing</span>
           </div>
-          <p className="text-stone-400">Single link, bundle or direct to a device</p>
+          <div className="flex flex-col sm:flex-row items-center gap-1 sm:gap-4">
+            <p className="text-stone-400">Single link, bundle or direct to a device</p>
+            {/* Hub link: not shown on shared/published pages (/d/<slug>, ?doc=...) */}
+            {!currentSlug && (
+              <a
+                href="https://maketools.web.app"
+                target="_blank"
+                rel="noopener"
+                className="font-medium text-stone-500 hover:text-indigo-600 underline-offset-2 hover:underline transition-colors"
+              >
+                More Make tools
+              </a>
+            )}
+          </div>
         </div>
       </footer>
 
