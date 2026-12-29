@@ -2,24 +2,32 @@
 // Subscriptions are secrets (the URL lets anyone push to that browser), so they are stored encrypted
 // (AES-256-GCM, key derived from SESSION_SECRET), never logged, and never returned by any API.
 import crypto from 'crypto';
+import { getKey, onKeysChanged } from './siteConfig.js';
 import * as wpNs from 'web-push';
 const webpush: typeof import('web-push') = (wpNs as any).default ?? (wpNs as any);
 
-const PUB = (process.env.VAPID_PUBLIC_KEY || '').trim();
-const PRIV = (process.env.VAPID_PRIVATE_KEY || '').trim();
 const SUBJECT = (process.env.VAPID_SUBJECT || 'mailto:admin@example.com').trim();
 const SECRET = process.env.SESSION_SECRET || '';
 
 export const MAX_SUBS_PER_DEVICE = 5;
 let ready = false;
-if (PUB && PRIV) {
-  try {
-    webpush.setVapidDetails(SUBJECT, PUB, PRIV);
-    ready = true;
-  } catch {
-    console.warn('[push] VAPID keys are invalid; Web Push is off.');
+let PUB = '';
+// (Re)build the VAPID setup from the current keys (portal first, then env). Runs at start and when either key changes.
+function configure() {
+  PUB = getKey('VAPID_PUBLIC_KEY') || '';
+  const priv = getKey('VAPID_PRIVATE_KEY') || '';
+  ready = false;
+  if (PUB && priv) {
+    try {
+      webpush.setVapidDetails(SUBJECT, PUB, priv);
+      ready = true;
+    } catch {
+      console.warn('[push] VAPID keys are invalid; Web Push is off.');
+    }
   }
 }
+configure();
+onKeysChanged((changed) => { if (changed.some((k) => k.startsWith('VAPID_'))) configure(); });
 export const pushPublicKey = (): string | null => (ready ? PUB : null);
 
 const key = () => crypto.createHash('sha256').update(`push-sub:${SECRET || 'ephemeral'}`).digest();

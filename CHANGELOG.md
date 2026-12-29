@@ -112,3 +112,10 @@ No new npm dependencies.
 - Firestore: no rule or index change.
 - Two-device test: device B turns the toggle on, then closes the app. Device A sends B a file. B's phone shows the notice; tapping it opens the Inbox.
 - Limits: iPhone needs the app added to the Home Screen (iOS 16.4+). Browsers that block notifications cannot receive them. Test `tests/push.test.ts`.
+
+## Make admin portal keys
+- Server reads API keys from Firestore `make_config/SITE` (project `makebytechd`, Admin SDK, `FIREBASE_SERVICE_ACCOUNT` env var). Fields are `KEY_NAME: {value, updatedAt}`; fields starting with `_` are ignored. A key not in the portal falls back to the env var of the same name.
+- Managed keys: `VIRUSTOTAL_API_KEY`, `FIREBASE_API_KEY`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`. Refreshed every 60 s; the big-file storage client and Web Push are rebuilt when their keys change. If a refresh fails, the last known keys stay in use.
+- `GET /api/config-status` returns `{"keys":{"NAME":"portal"|"env"|"missing"}}` (reload at most every 10 s, 30 requests/min per IP). Never returns or logs a key.
+- Not managed: `SESSION_SECRET` (an internal secret, not an API key; changing it would invalidate stored data). No keys in browser code, no admin page, no Firestore rule for `make_config`.
+- New dependency: `firebase-admin`. Test: `tests/site-config.test.ts`.

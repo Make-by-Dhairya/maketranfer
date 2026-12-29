@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import bcrypt from 'bcryptjs';
+import { getKey, onKeysChanged } from './siteConfig.js';
 import { generateSlug, generateManagementToken, isValidSlug } from './slug.js';
 import {
   persistDocumentToFirestore,
@@ -1218,12 +1219,25 @@ class R2BlobStore implements BlobStore {
 }
 
 function createBlobStore(): BlobStore {
-  const client = r2FromEnv();
+  const client = r2FromEnv({ ...process.env, R2_ACCESS_KEY_ID: getKey('R2_ACCESS_KEY_ID'), R2_SECRET_ACCESS_KEY: getKey('R2_SECRET_ACCESS_KEY') });
   if (!client) return new FirestoreBlobStore();
   const mb = Number(process.env.R2_MAX_FILE_MB);
   const cap = Math.max(FIRESTORE_MAX_FILE_BYTES, Math.min(5 * 1024 ** 3, (Number.isFinite(mb) && mb > 0 ? mb : 1024) * 1024 * 1024));
-  console.log(`[storage] Cloudflare R2 enabled for device transfers (limit ${Math.round(cap / 1048576)} MB per file)`);
+  console.log(`[storage] Big-file storage enabled for device transfers (limit ${Math.round(cap / 1048576)} MB per file)`);
   return new R2BlobStore(client, cap);
 }
 
-export const blobStore: BlobStore = createBlobStore();
+// The adapter can be rebuilt while running (when the R2 keys change in the portal), so callers hold this wrapper.
+class SwitchableBlobStore implements BlobStore {
+  current: BlobStore = createBlobStore();
+  rebuild() { this.current = createBlobStore(); }
+  get kind() { return this.current.kind; }
+  get maxFileBytes() { return this.current.maxFileBytes; }
+  get presignPut() { const c = this.current; return c.presignPut ? c.presignPut.bind(c) : undefined; }
+  get presignGet() { const c = this.current; return c.presignGet ? c.presignGet.bind(c) : undefined; }
+  get head() { const c = this.current; return c.head ? c.head.bind(c) : undefined; }
+  remove(key: string) { return this.current.remove(key); }
+}
+const switchable = new SwitchableBlobStore();
+onKeysChanged((changed) => { if (changed.some((k) => k === 'R2_ACCESS_KEY_ID' || k === 'R2_SECRET_ACCESS_KEY')) switchable.rebuild(); });
+export const blobStore: BlobStore = switchable;

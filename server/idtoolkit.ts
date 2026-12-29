@@ -2,25 +2,25 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getKey } from './siteConfig.js';
 
 export interface VerifiedUser {
   uid: string;
   email?: string;
 }
 
-let apiKey: string | null | undefined;
+let fileKey: string | null | undefined;
 function getApiKey(): string | null {
-  if (apiKey !== undefined) return apiKey;
-  apiKey = process.env.FIREBASE_API_KEY || null;
-  if (!apiKey) {
-    try {
-      const cfg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'firebase-applet-config.json'), 'utf-8'));
-      apiKey = cfg.apiKey || null;
-    } catch {
-      apiKey = null;
-    }
+  const k = getKey('FIREBASE_API_KEY'); // portal, then env var
+  if (k) return k;
+  if (fileKey !== undefined) return fileKey;
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'firebase-applet-config.json'), 'utf-8'));
+    fileKey = cfg.apiKey || null;
+  } catch {
+    fileKey = null;
   }
-  return apiKey;
+  return fileKey;
 }
 
 const cache = new Map<string, { user: VerifiedUser; until: number }>();

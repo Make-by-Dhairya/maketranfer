@@ -8,6 +8,7 @@ import { createServer as createViteServer } from 'vite';
 import { storage } from './server/storage.js';
 import { isValidSlug } from './server/slug.js';
 import { registerDeviceRoutes } from './server/devices.js';
+import { keyStatus, reloadThrottled, startSiteConfig } from './server/siteConfig.js';
 
 function createZipArchive(options?: any) {
   const mod = archiverModule as any;
@@ -82,6 +83,7 @@ function getRequestClientId(req: express.Request): string | undefined {
 }
 
 async function startServer() {
+  await startSiteConfig(); // keys from the Make admin portal (falls back to env vars); must finish before storage/push use them
   const app = express();
 
   // CORS & Preflight support for all devices and mobile browsers
@@ -121,6 +123,20 @@ async function startServer() {
   // 1. Health check
   app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', time: new Date().toISOString(), features: { devices: true } });
+  });
+
+  // 1.0 Which source each API key comes from ("portal" | "env" | "missing"). Never returns or logs a key.
+  const cfgHits = new Map<string, { n: number; reset: number }>();
+  app.get('/api/config-status', async (req, res) => {
+    const ip = req.ip || 'x';
+    const now = Date.now();
+    const h = cfgHits.get(ip);
+    if (!h || h.reset < now) cfgHits.set(ip, { n: 1, reset: now + 60_000 });
+    else if (++h.n > 30) return res.status(429).json({ error: 'Too many requests. Try again later.' });
+    if (cfgHits.size > 2000) cfgHits.clear();
+    await reloadThrottled();
+    res.set('Cache-Control', 'no-store');
+    res.json({ keys: keyStatus() });
   });
 
   // 1.1 Device & Server Network Info (helps desktop PCs with monitors & other devices connect)

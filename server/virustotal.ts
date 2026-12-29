@@ -2,6 +2,7 @@
 // Only the SHA-256 of a file is sent to VirusTotal (never the file). Verdicts are cached by hash.
 import crypto from 'crypto';
 import fs from 'fs';
+import { getKey } from './siteConfig.js';
 
 export type Verdict = 'clean' | 'suspicious' | 'malicious' | 'unknown';
 
@@ -10,7 +11,7 @@ const MAX_CACHE = 500;
 const cache = new Map<string, { verdict: Verdict; at: number }>();
 const calls: number[] = []; // timestamps, to respect the free API limits (4 / minute, 500 / day)
 
-export const virusScanEnabled = () => !!process.env.VIRUSTOTAL_API_KEY;
+export const virusScanEnabled = () => !!getKey('VIRUSTOTAL_API_KEY');
 const blockAt = () => Math.max(1, Number(process.env.VIRUSTOTAL_BLOCK_AT) || 3);
 
 function withinLimits(): boolean {
@@ -31,7 +32,7 @@ export function sha256File(filePath: string): Promise<string> {
 
 /** Look a hash up. Never throws: any problem (no key, rate limit, network, odd reply) means "unknown". */
 export async function lookupHash(sha256: string): Promise<{ verdict: Verdict; malicious: number; block: boolean }> {
-  const key = process.env.VIRUSTOTAL_API_KEY;
+  const key = getKey('VIRUSTOTAL_API_KEY');
   const unknown = { verdict: 'unknown' as Verdict, malicious: 0, block: false };
   if (!key || !/^[a-f0-9]{64}$/.test(sha256)) return unknown;
 
