@@ -1,5 +1,5 @@
 // Keys managed from the Make admin portal.
-// Source of truth: Firestore document make_config/SITE in project "makebytechd" (read with the Admin SDK and the
+// Source of truth: Firestore document make_config/maketransfer in project "makebytechd" (read with the Admin SDK and the
 // FIREBASE_SERVICE_ACCOUNT env var). Each field is KEY_NAME: { value, updatedAt }; fields starting with "_" are ignored.
 // A key missing there falls back to the env var of the same name. Values are never logged or returned.
 import { initializeApp, cert, getApps, getApp, type App } from 'firebase-admin/app';
@@ -52,7 +52,7 @@ function getAdminApp(): App | null {
 async function adminLoader(): Promise<Record<string, unknown> | null> {
   const app = getAdminApp();
   if (!app) return null;
-  const snap = await getFirestore(app).collection('make_config').doc('SITE').get();
+  const snap = await getFirestore(app).collection('make_config').doc('maketransfer').get();
   return snap.exists ? ((snap.data() as Record<string, unknown>) || {}) : {};
 }
 
