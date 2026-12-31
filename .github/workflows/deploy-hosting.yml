@@ -1,0 +1,50 @@
+# Builds the page and publishes it to Firebase Hosting on every push to main.
+# Needs the repository secret FIREBASE_SERVICE_ACCOUNT (the service account key JSON).
+# Firestore rules are shared with other Make apps, so they are not deployed from here.
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-hosting
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check the secret
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret under Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+      - run: npm ci
+      - name: Build the page
+        run: npm run build:web
+        env:
+          # Starting address only. The page then asks the Make hub for the current one.
+          VITE_API_BASE_URL: https://maketranfer-tkpl.onrender.com
+      - name: Deploy
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-key.json
+        run: |
+          printf '%s' "$KEY" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx --yes firebase-tools@15.40.0 deploy --only hosting:maketransfer --project makebytechd --non-interactive
+      - name: Remove the key file
+        if: always()
+        run: rm -f "${{ runner.temp }}/firebase-key.json"
