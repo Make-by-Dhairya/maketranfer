@@ -6,6 +6,10 @@ import { DeviceProvider } from './context/DeviceContext';
 import { LanguageProvider } from './i18n';
 import { ThemeProvider } from './theme';
 import './index.css';
+import { refreshApiBase } from './lib/apiBase';
+
+// Not awaited: the page starts with the saved address.
+void refreshApiBase();
 
 // Service worker: Share-menu target + notification taps (production only)
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
@@ -27,4 +31,3 @@ createRoot(document.getElementById('root')!).render(
     </LanguageProvider>
   </StrictMode>,
 );
-
